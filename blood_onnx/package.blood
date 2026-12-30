@@ -1,0 +1,17 @@
+Package {
+    name: "blood_onnx"
+    version: "0.1.0"
+    src: "src"
+    caps: []
+    ffi: Ffi {
+        symbols: [
+            "blood_onnx_open", "blood_onnx_close", "blood_onnx_counts",
+            "blood_onnx_details", "blood_onnx_describe", "blood_onnx_feed",
+            "blood_onnx_execute", "blood_onnx_copy_output"
+        ]
+        linux: Link {
+            c_sources: ["native/runner.c"]
+            libs: ["onnxruntime"]
+        }
+    }
+}

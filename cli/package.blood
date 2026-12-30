@@ -1,0 +1,7 @@
+Package {
+    name: "onnx_runner"
+    src: "."
+    entry: "onnx_runner.main"
+    caps: [Fs, Env, Stdio]
+    deps: [Dep { name: "blood_onnx", allow_ffi: true }]
+}

@@ -1,0 +1,7 @@
+**
+!Dockerfile.dev
+!pyproject.toml
+!uv.lock
+!website/package.json
+!website/pnpm-lock.yaml
+!website/pnpm-workspace.yaml

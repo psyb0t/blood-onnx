@@ -1,0 +1,150 @@
+namespace blood_onnx
+
+@repr(transparent)
+@derive(Copy)
+pub struct Handle { priv address: u64 }
+
+@repr(C)
+@derive(Copy)
+pub struct NativeDetails {
+    priv name_bytes: u64
+    priv rank: u64
+    priv data_bytes: u64
+    priv element_type: i32
+}
+
+/// Native ONNX Runtime. Provide it at the application boundary.
+pub extern service Runtime {
+    fn open(path: [u8], device: i32, threads: i32, cuda_only: u8, mut address: u64, mut error: [u8]) -> i32 = "blood_onnx_open"
+    fn close(handle: Handle) = "blood_onnx_close"
+    fn counts(handle: Handle, mut inputs: u64, mut outputs: u64) = "blood_onnx_counts"
+    fn details(handle: Handle, kind: i32, index: u64, mut details: NativeDetails, mut error: [u8]) -> i32 = "blood_onnx_details"
+    fn describe(handle: Handle, kind: i32, index: u64, mut shape: [i64], mut name: [u8], mut error: [u8]) -> i32 = "blood_onnx_describe"
+    fn feed(handle: Handle, name: [u8], element_type: i32, shape: [i64], bytes: [u8], mut error: [u8]) -> i32 = "blood_onnx_feed"
+    fn execute(handle: Handle, mut error: [u8]) -> i32 = "blood_onnx_execute"
+    fn copy_output(handle: Handle, index: u64, mut bytes: [u8], mut error: [u8]) -> i32 = "blood_onnx_copy_output"
+}
+
+priv const OK: i32 = 0
+priv const MODEL_INPUT: i32 = 0
+priv const MODEL_OUTPUT: i32 = 1
+priv const RUN_OUTPUT: i32 = 2
+priv const ERROR_BYTES: u64 = 2048
+
+pub const CPU_DEVICE: i32 = -1
+pub const DEFAULT_THREADS: i32 = 1
+
+pub enum Error {
+    Native { message: str }
+    InvalidText
+}
+
+@derive(Copy)
+pub struct Options {
+    pub device: i32 = CPU_DEVICE
+    pub threads: i32 = DEFAULT_THREADS
+    pub cuda_only: bool = false
+}
+
+@derive(std.Json)
+pub struct Spec {
+    pub name: str
+    pub element_type: i32
+    pub shape: Vec<i64>
+}
+
+pub struct Tensor {
+    pub spec: Spec
+    pub bytes: Vec<u8>
+}
+
+@derive(std.Json)
+pub struct Model {
+    pub inputs: Vec<Spec>
+    pub outputs: Vec<Spec>
+}
+
+priv fn check(status: i32, error: [u8]) fails { Error } {
+    if status == OK { return }
+    let end: u64 = 0
+    while end < error.len() && error[end] != 0 { end += 1 }
+    let message = std.text.from_utf8_slice(error[0..end]) ?? "ONNX Runtime returned a non-UTF-8 error"
+    fail .Native { message: move message }
+}
+
+priv fn open(path: str, options: Options, mut error: [u8]) -> Handle needs { Runtime } fails { Error } {
+    let address: u64 = 0
+    let cuda_only: u8 = if options.cuda_only { 1 } else { 0 }
+    check(Runtime.open(std.bytes.of_str(path), options.device, options.threads, cuda_only, mut address, mut error), error)?
+    Handle { address }
+}
+
+priv fn spec(
+    handle: Handle, kind: i32, index: u64, details: NativeDetails, mut error: [u8]
+) -> Spec needs { Runtime } fails { Error } {
+    let dims = Vec.filled<i64>(details.rank, 0)
+    let name = Vec.filled<u8>(details.name_bytes, 0)
+    check(Runtime.describe(handle, kind, index, mut dims.items.slice_mut(0, details.rank),
+        mut name.items.slice_mut(0, details.name_bytes), mut error), error)?
+    let name_text = std.text.from_utf8_slice(name) catch { _ => fail .InvalidText }
+    Spec { name: move name_text, element_type: details.element_type, shape: move dims }
+}
+
+priv fn details(
+    handle: Handle, kind: i32, index: u64, mut error: [u8]
+) -> NativeDetails needs { Runtime } fails { Error } {
+    let result = NativeDetails { name_bytes: 0, rank: 0, data_bytes: 0, element_type: 0 }
+    check(Runtime.details(handle, kind, index, mut result, mut error), error)?
+    result
+}
+
+priv fn ports(
+    handle: Handle, kind: i32, count: u64, mut error: [u8]
+) -> Vec<Spec> needs { Runtime } fails { Error } {
+    let found = Vec.with_capacity<Spec>(count)
+    for i in 0..count {
+        let info = details(handle, kind, i, mut error)?
+        found.push(spec(handle, kind, i, info, mut error)?)
+    }
+    found
+}
+
+/// Lists model input and output tensors. A dynamic dimension is reported as -1.
+pub fn inspect(path: str, options: Options) -> Model needs { Runtime } fails { Error } {
+    let error = Vec.filled<u8>(ERROR_BYTES, 0)
+    let handle = open(path, options, mut error.items.slice_mut(0, ERROR_BYTES))?
+    defer { Runtime.close(handle) }
+    let inputs: u64 = 0
+    let outputs: u64 = 0
+    Runtime.counts(handle, mut inputs, mut outputs)
+    Model {
+        inputs: ports(handle, MODEL_INPUT, inputs, mut error.items.slice_mut(0, ERROR_BYTES))?,
+        outputs: ports(handle, MODEL_OUTPUT, outputs, mut error.items.slice_mut(0, ERROR_BYTES))?,
+    }
+}
+
+/// Runs one batch of named dense tensors and returns outputs in model order.
+pub fn run(path: str, inputs: [Tensor], options: Options) -> Vec<Tensor> needs { Runtime } fails { Error } {
+    let error = Vec.filled<u8>(ERROR_BYTES, 0)
+    let handle = open(path, options, mut error.items.slice_mut(0, ERROR_BYTES))?
+    defer { Runtime.close(handle) }
+    for input in inputs {
+        check(Runtime.feed(handle, std.bytes.of_str(input.spec.name), input.spec.element_type,
+            input.spec.shape, input.bytes, mut error.items.slice_mut(0, ERROR_BYTES)), error)?
+    }
+    check(Runtime.execute(handle, mut error.items.slice_mut(0, ERROR_BYTES)), error)?
+
+    let input_count: u64 = 0
+    let output_count: u64 = 0
+    Runtime.counts(handle, mut input_count, mut output_count)
+    let tensors = Vec.with_capacity<Tensor>(output_count)
+    for i in 0..output_count {
+        let info = details(handle, RUN_OUTPUT, i, mut error.items.slice_mut(0, ERROR_BYTES))?
+        let output = spec(handle, RUN_OUTPUT, i, info, mut error.items.slice_mut(0, ERROR_BYTES))?
+        let bytes = Vec.filled<u8>(info.data_bytes, 0)
+        check(Runtime.copy_output(handle, i, mut bytes.items.slice_mut(0, info.data_bytes),
+            mut error.items.slice_mut(0, ERROR_BYTES)), error)?
+        tensors.push(Tensor { spec: move output, bytes: move bytes })
+    }
+    tensors
+}

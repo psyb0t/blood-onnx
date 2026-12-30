@@ -1,0 +1,14 @@
+namespace demo
+
+pub fn main() -> u8 fails { blood_onnx.Error, std.sys.IoError } {
+    provide { std.sys.Host, blood_onnx.Runtime } {
+        let arguments = std.os.args()
+        if arguments.len() != 1 {
+            std.sys.Stdio.eprintln("Pass a path to an ONNX model")
+            return 2
+        }
+        let model = blood_onnx.inspect(arguments[0], blood_onnx.Options {})?
+        std.sys.Stdio.write_out(std.bytes.of_str("${std.json.encode(model)}\n"))?
+        0
+    }
+}
