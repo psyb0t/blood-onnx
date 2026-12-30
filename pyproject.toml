@@ -6,7 +6,7 @@ dependencies = [
   "numpy==2.4.4",
   "onnx==1.23.2",
   "onnxruntime==1.32.0",
-  "pytest==9.0.2",
+  "pytest==9.0.3",
   "ruff==0.15.7",
   "mypy==1.19.1",
 ]
