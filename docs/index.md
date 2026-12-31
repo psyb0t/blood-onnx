@@ -1,6 +1,6 @@
 ---
 title: blood-onnx
-description: Inspect and run local ONNX models with a Blood library and command-line runner.
+description: Create, inspect, and run local ONNX models with a Blood library and command-line runner.
 slug: /
 ---
 
@@ -10,6 +10,7 @@ Run ONNX models in a native Blood program. Microsoft ONNX Runtime handles model 
 
 | To | Read |
 | --- | --- |
+| Create an ONNX model in Blood | [Author a model](./authoring.md) |
 | Inspect or run a model | [Get started](./getting-started.md) |
 | Write a tensor payload or call the library | [API and tensor format](./api.md) |
 | Understand what the process can access | [Security](./security.md) |

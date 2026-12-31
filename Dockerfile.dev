@@ -56,6 +56,14 @@ WORKDIR /opt/test-deps
 COPY pyproject.toml uv.lock ./
 RUN UV_PROJECT_ENVIRONMENT=/opt/test-venv uv sync --frozen --no-install-project
 ENV PATH="/opt/test-venv/bin:${PATH}"
+ENV BLOOD_PKG_CACHE=/opt/blood-pkgs
+WORKDIR /opt/blood-deps
+COPY workspace.blood package.lock ./
+COPY blood_onnx/package.blood blood_onnx/
+COPY cli/package.blood cli/
+COPY examples/author/package.blood examples/author/
+COPY tools/onnx-schema/package.blood tools/onnx-schema/
+RUN blood pkg fetch && chmod -R a+rX "$BLOOD_PKG_CACHE"
 WORKDIR /work
 USER 1000:1000
 

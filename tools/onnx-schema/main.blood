@@ -1,0 +1,36 @@
+namespace schema_codegen
+
+priv const SOURCE_NAME: str = "onnx.proto"
+priv const SOURCE_SYNTAX: str = "syntax = \"proto2\";"
+priv const GENERATOR_SYNTAX: str = "syntax = \"proto3\";"
+priv const SOURCE_PACKAGE: str = "package onnx;"
+priv const TARGET_PACKAGE: str = "package blood_onnx.wire;"
+
+pub fn main() -> u8 fails { std.sys.IoError, std.Malformed } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 2 {
+            std.sys.Stdio.eprintln("Pass the upstream schema path and the generated output path")
+            return 2
+        }
+        let source = std.sys.Fs.read_text(args[0])?
+        if !source.contains(SOURCE_SYNTAX) || !source.contains(SOURCE_PACKAGE) {
+            std.sys.Stdio.eprintln("Expected the upstream ONNX proto2 schema")
+            return 1
+        }
+        // Keep explicit optional fields so ONNX attributes preserve zero and empty values.
+        let adapted = source.replace(SOURCE_SYNTAX, GENERATOR_SYNTAX)
+            .replace(SOURCE_PACKAGE, TARGET_PACKAGE)
+        let generated = proto.gen.build_one(SOURCE_NAME, adapted)
+        let .Some(schema) = generated.schema else {
+            std.sys.Stdio.eprintln(proto.gen.render_diagnostics(generated.diagnostics))
+            return 1
+        }
+        let .Some(file) = proto.gen.generate_file(schema, SOURCE_NAME) else {
+            std.sys.Stdio.eprintln("No ONNX bindings generated")
+            return 1
+        }
+        std.sys.Fs.write_atomic(args[1], std.bytes.of_str(file.content))?
+        0
+    }
+}

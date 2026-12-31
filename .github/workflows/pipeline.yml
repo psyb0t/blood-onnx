@@ -24,6 +24,7 @@ jobs:
       lint_command: make lint
       test_command: make test
       sec_command: make sec
+      generate_command: make generate
       sarif_file: sec.sarif
       sarif_category: gitleaks
 

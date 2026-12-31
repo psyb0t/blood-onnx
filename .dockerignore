@@ -5,3 +5,9 @@
 !website/package.json
 !website/pnpm-lock.yaml
 !website/pnpm-workspace.yaml
+!workspace.blood
+!package.lock
+!blood_onnx/package.blood
+!cli/package.blood
+!examples/author/package.blood
+!tools/onnx-schema/package.blood

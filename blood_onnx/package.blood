@@ -1,8 +1,9 @@
 Package {
     name: "blood_onnx"
-    version: "0.1.0"
+    version: "0.1.1"
     src: "src"
     caps: []
+    deps: [Dep { name: "proto", source: .Blood }]
     ffi: Ffi {
         symbols: [
             "blood_onnx_open", "blood_onnx_close", "blood_onnx_counts",

@@ -31,6 +31,10 @@ make test-cuda ORT_CUDA_DIR=/path/to/onnxruntime-linux-x64-gpu_cuda12-1.32.0
 
 This runs a matrix multiplication with CPU fallback disabled and compares its result with Python ONNX Runtime on CPU.
 
+## Regenerate the model bindings
+
+Run `make generate` after updating the vendored ONNX schema. The generator keeps explicit field presence, which allows attributes to distinguish values such as zero from an unset field. The schema and its Apache 2.0 license are in [blood_onnx/schema](https://github.com/psyb0t/blood-onnx/tree/main/blood_onnx/schema). Run `make blood-lock` after changing Blood dependencies.
+
 ## Site dependency audit
 
 Run `make docs-audit` to audit the locked Docusaurus packages. Docusaurus 3.10.2 includes `html-minifier-terser` 8.0.0, which is covered by [GHSA-8hjf-fpv2-qp3w](https://github.com/advisories/GHSA-8hjf-fpv2-qp3w) and [GHSA-fqqw-8w82-9whr](https://github.com/advisories/GHSA-fqqw-8w82-9whr). The site builds from versioned Markdown and selects the SWC HTML minimizer. The audit exceptions cover those two advisories until the dependency can be removed or replaced.

@@ -24,7 +24,7 @@ Create a Blood app or use the directory containing an existing app's package man
 ```sh
 blood new demo
 cd demo
-blood pkg add github:psyb0t/blood-onnx@v0.1.0 --path blood_onnx --allow-ffi
+blood pkg add github:psyb0t/blood-onnx@v0.1.1 --path blood_onnx --allow-ffi
 ```
 
 Add `caps: [Env, Stdio]` to the demo's `package.blood` fields. Replace the generated `main.blood` with the [inspect example](https://github.com/psyb0t/blood-onnx/blob/main/examples/inspect.blood):

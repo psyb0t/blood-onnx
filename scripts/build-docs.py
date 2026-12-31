@@ -9,9 +9,12 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = "https://psyb0t.github.io/blood-onnx/"
-DOCS = ("index", "getting-started", "api", "security", "development")
+DOCS = ("index", "getting-started", "authoring", "api", "security", "development")
 OPTS = ("docusaurus.config.mjs", "sidebars.mjs", "package.json", "src")
-EXAMPLE_MARKER = "<!-- EXAMPLE: inspect.blood -->"
+EXAMPLES = {
+    "getting-started": ("inspect.blood", "examples/inspect.blood"),
+    "authoring": ("author.blood", "examples/author/main.blood"),
+}
 DOC_LINK = re.compile(r"\]\(\./([a-z0-9-]+)\.md(#[a-z0-9-]+)?\)")
 
 
@@ -38,11 +41,14 @@ def build() -> None:
             else:
                 shutil.copyfile(source, site / name)
         (site / "node_modules").symlink_to("/opt/docs-deps/node_modules", target_is_directory=True)
-        example = (ROOT / "examples/inspect.blood").read_text().rstrip()
+        static = site / "static"
+        static.mkdir()
         index = [
             "# blood-onnx",
             "",
-            "> Load and run ONNX models from Blood with Microsoft ONNX Runtime.",
+            "> Create ONNX models in Blood and run them with Microsoft ONNX Runtime.",
+            "",
+            "Use the authoring guide to write an ONNX file. Use the quick start and API reference to inspect or run an existing model.",
             "",
             "## Documentation",
             "",
@@ -52,13 +58,21 @@ def build() -> None:
         for name in DOCS:
             filename = f"{name}.md"
             source = (ROOT / "docs" / filename).read_text()
-            source = source.replace(EXAMPLE_MARKER, f"```blood\n{example}\n```")
+            if name in EXAMPLES:
+                label, path = EXAMPLES[name]
+                example = (ROOT / path).read_text().rstrip()
+                source = source.replace(
+                    f"<!-- EXAMPLE: {label} -->", f"```blood\n{example}\n```"
+                )
             (inputs / filename).write_text(source)
             metadata, body = frontmatter(source)
             title = metadata["title"]
             url = doc_url(name)
-            index.append(f"- [{title}]({url}): {metadata['description']}")
-            body = DOC_LINK.sub(lambda match: f"]({doc_url(match[1])}{match[2] or ''})", body)
+            index.append(f"- [{title}]({SITE}{filename}): {metadata['description']}")
+            body = DOC_LINK.sub(
+                lambda match: f"]({SITE}{match[1]}.md{match[2] or ''})", body
+            )
+            (static / filename).write_text(body + "\n")
             full.extend((f"## {title}", "", f"Source: {url}", "", body, ""))
             searchable.append({
                 "title": title,
@@ -68,8 +82,6 @@ def build() -> None:
             })
 
         index.extend(("", "## Optional", "", f"- [Full documentation]({SITE}llms-full.txt)"))
-        static = site / "static"
-        static.mkdir()
         (static / "search-data.json").write_text(json.dumps(searchable))
         (static / "llms.txt").write_text("\n".join(index) + "\n")
         (static / "llms-full.txt").write_text("\n".join(full))

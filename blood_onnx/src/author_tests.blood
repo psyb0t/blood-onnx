@@ -1,0 +1,46 @@
+namespace blood_onnx.model
+
+test "ONNX round trip preserves explicit zero values and shape dimensions" {
+    let activation = node("LeakyRelu", ["x"], ["y"])
+    activation.attribute.push(blood_onnx.wire.AttributeProto {
+        name: .Some("alpha"),
+        r#type: .Some(.Float),
+        f: .Some(0.0),
+    })
+    let shape: Vec<Dimension> = [.Symbolic("batch"), .Fixed(0), .Unknown]
+    let graph = blood_onnx.wire.GraphProto {
+        name: .Some("mixed-shape"),
+        input: [value("x", .Float, shape)?],
+        output: [value("y", .Float, shape)?],
+        node: [move activation],
+        initializer: [float32_initializer("empty", [std.i64.MAX, 3, 0], [])?],
+    }
+    let original = create(move graph)?
+    let encoded = original.encode()
+    let decoded = decode(encoded)?
+    assert decoded.encode() == encoded
+    let .Some(graph) = decoded.graph else {
+        assert false
+        return
+    }
+    assert graph.node[0].attribute[0].f == .Some(0.0)
+    assert graph.initializer[0].raw_data == .Some(Vec.new<u8>())
+}
+
+test "Float32 scalar initializer uses little-endian bytes" {
+    let scalar = float32_initializer("scalar", [], [1.0])?
+    let expected: Vec<u8> = [0, 0, 128, 63]
+    assert scalar.dims.is_empty()
+    assert scalar.raw_data == .Some(move expected)
+}
+
+test "ONNX authoring rejects invalid dimensions, initializer length, and version" {
+    assert (try value("", .Float, [])).is_err()
+    assert (try value("x", .Float, [.Fixed(-1)])).is_err()
+    assert (try value("x", .Float, [.Symbolic("")])).is_err()
+    assert (try float32_initializer("weights", [-1, 0], [])).is_err()
+    assert (try float32_initializer("weights", [std.i64.MAX, 3], [])).is_err()
+    assert (try float32_initializer("weights", [2], [1.0])).is_err()
+    assert (try create(blood_onnx.wire.GraphProto {}, DEFAULT_IR_VERSION, 0)).is_err()
+    assert (try decode([0xff])).is_err()
+}

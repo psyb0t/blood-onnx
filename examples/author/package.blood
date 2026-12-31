@@ -1,0 +1,6 @@
+Package {
+    name: "author_example"
+    entry: "author_example.main"
+    caps: [Fs, Env, Stdio]
+    deps: [Dep { name: "blood_onnx", allow_ffi: true }]
+}

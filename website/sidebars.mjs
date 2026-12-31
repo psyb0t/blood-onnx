@@ -1,3 +1,3 @@
 export default {
-  docs: ["index", "getting-started", "api", "security", "development"],
+  docs: ["index", "getting-started", "authoring", "api", "security", "development"],
 };

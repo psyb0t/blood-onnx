@@ -1,0 +1,105 @@
+namespace blood_onnx.model
+
+pub const DEFAULT_IR_VERSION: i64 = 9
+pub const DEFAULT_OPSET_VERSION: i64 = 17
+
+pub enum Dimension {
+    Fixed(i64)
+    Symbolic(str)
+    Unknown
+}
+
+@derive(Copy)
+pub enum Error {
+    InvalidValue
+    InvalidShape
+    WrongDataLength
+}
+
+/// Declares a tensor port. Use an empty dimension list for a scalar.
+pub fn value(
+    name: str, element_type: blood_onnx.wire.TensorProto_DataType, shape: [Dimension]
+) -> blood_onnx.wire.ValueInfoProto fails { Error } {
+    if name.is_empty() || element_type.to_i32() <= 0 { fail .InvalidValue }
+    let dimensions = Vec.with_capacity<blood_onnx.wire.TensorShapeProto_Dimension>(shape.len())
+    for dim in shape {
+        let value: Option<blood_onnx.wire.TensorShapeProto_Dimension_Value> = match dim {
+            .Fixed(size) => {
+                if size < 0 { fail .InvalidShape }
+                .Some(.DimValue(size))
+            },
+            .Symbolic(dimension_name) => {
+                if dimension_name.is_empty() { fail .InvalidShape }
+                .Some(.DimParam(dimension_name.clone()))
+            },
+            .Unknown => .None,
+        }
+        dimensions.push(blood_onnx.wire.TensorShapeProto_Dimension { value: move value })
+    }
+    let tensor = blood_onnx.wire.TypeProto_Tensor {
+        elem_type: .Some(element_type.to_i32()),
+        shape: .Some(blood_onnx.wire.TensorShapeProto { dim: move dimensions }),
+    }
+    blood_onnx.wire.ValueInfoProto {
+        name: .Some(name.clone()),
+        r#type: .Some(blood_onnx.wire.TypeProto { value: .Some(.TensorType(move tensor)) }),
+    }
+}
+
+/// Creates a float32 initializer from values in row-major order.
+pub fn float32_initializer(
+    name: str, shape: [i64], values: [f32]
+) -> blood_onnx.wire.TensorProto fails { Error } {
+    if name.is_empty() { fail .InvalidValue }
+    let elements: u64 = 1
+    let has_empty_axis = false
+    for size in shape {
+        if size < 0 { fail .InvalidShape }
+        if size == 0 { has_empty_axis = true }
+    }
+    if has_empty_axis {
+        elements = 0
+    } else {
+        for size in shape {
+            let dimension = size.to_u64()
+            if elements > std.u64.MAX / dimension { fail .InvalidShape }
+            elements *= dimension
+        }
+    }
+    if elements != values.len() { fail .WrongDataLength }
+    let bytes = std.bytes.Bytes.new()
+    for entry in values { bytes.push_u32_le(entry.to_bits()) }
+    blood_onnx.wire.TensorProto {
+        name: .Some(name.clone()),
+        data_type: .Some(blood_onnx.wire.TensorProto_DataType.Float.to_i32()),
+        dims: shape.to_vec(),
+        raw_data: .Some(std.bytes.Bytes.into_vec(move bytes)),
+    }
+}
+
+/// Adds an operator from the default ONNX domain. Set the returned fields for custom domains and attributes.
+pub fn node(op: str, inputs: [str], outputs: [str]) -> blood_onnx.wire.NodeProto {
+    blood_onnx.wire.NodeProto { op_type: .Some(op.clone()), input: inputs.to_vec(), output: outputs.to_vec() }
+}
+
+/// Wraps a graph in a model with a default-domain opset and a configurable IR version.
+pub fn create(
+    move graph: blood_onnx.wire.GraphProto,
+    ir_version: i64 = DEFAULT_IR_VERSION,
+    opset: i64 = DEFAULT_OPSET_VERSION,
+) -> blood_onnx.wire.ModelProto fails { Error } {
+    if ir_version <= 0 || opset <= 0 { fail .InvalidValue }
+    blood_onnx.wire.ModelProto {
+        ir_version: .Some(ir_version),
+        opset_import: [blood_onnx.wire.OperatorSetIdProto { version: .Some(opset) }],
+        graph: .Some(move graph),
+    }
+}
+
+/// Decodes ONNX protobuf bytes without interpreting the graph or loading external weights.
+pub fn decode(bytes: [u8]) -> blood_onnx.wire.ModelProto fails { proto.Error } {
+    blood_onnx.wire.ModelProto.decode(bytes, proto.Options {
+        max_message_bytes: bytes.len(),
+        max_unknown_bytes: bytes.len(),
+    })?
+}

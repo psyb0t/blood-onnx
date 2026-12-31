@@ -1,0 +1,6 @@
+Package {
+    name: "schema_codegen"
+    entry: "schema_codegen.main"
+    caps: [Fs, Env, Stdio]
+    deps: [Dep { name: "proto.gen", source: .Blood }]
+}

@@ -4,10 +4,14 @@ const docsDir = "../docs";
 
 export default {
   title: "blood-onnx",
-  tagline: "Run ONNX models from Blood",
+  tagline: "Create and run ONNX models in Blood",
   url: "https://psyb0t.github.io",
   baseUrl,
   trailingSlash: true,
+  headTags: [{
+    tagName: "link",
+    attributes: { rel: "describedby", href: baseUrl + "llms.txt" },
+  }],
   scripts: [{ src: "https://psyb0t.github.io/analytics.js", async: true }],
   future: { faster: { rspackBundler: true, swcJsLoader: true, swcHtmlMinimizer: true } },
   organizationName: "psyb0t",
@@ -31,6 +35,7 @@ export default {
       title: "blood-onnx",
       items: [
         { type: "doc", docId: "getting-started", label: "Get started", position: "left" },
+        { type: "doc", docId: "authoring", label: "Author a model", position: "left" },
         { type: "doc", docId: "api", label: "API", position: "left" },
         { to: "/search/", label: "Search", position: "right" },
         { href: repository, label: "GitHub", position: "right" },

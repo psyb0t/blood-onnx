@@ -10,10 +10,12 @@ DEV_ARGS := --rm --init --user $(UID):$(GID) --cap-drop ALL \
 	--security-opt no-new-privileges -e HOME=/tmp -e UV_CACHE_DIR=/tmp/uv-cache \
 	-v "$(CURDIR):/work" -w /work
 OFFLINE_RUN := docker run $(DEV_ARGS) --network none $(DEV_IMAGE)
+OFFLINE_BLOOD := $(OFFLINE_RUN) bash -ec 'cp -R "$$BLOOD_PKG_CACHE" /tmp/blood-pkgs; \
+	export BLOOD_PKG_CACHE=/tmp/blood-pkgs; exec blood --frozen "$$@"' blood
 FORECASTER_DIR ?= $(abspath ../../market-range-forecaster/model)
 export FORECASTER_DIR
 
-.PHONY: help dev-tools dev-image pkg-lock dep build format lint test test-forecaster sec
+.PHONY: help dev-tools dev-image pkg-lock blood-lock dep build generate author-build model-example format lint test test-forecaster sec
 
 help: ## List supported operations
 	@awk 'BEGIN {FS = ":.*## "}; /^[a-zA-Z0-9_.-]+:.*## / {printf "%-20s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -24,6 +26,9 @@ dev-tools: ## Build the pinned native toolchain
 pkg-lock: dev-tools ## Regenerate the Python verification lockfile
 	docker run $(DEV_ARGS) $(TOOLS_IMAGE) uv lock
 
+blood-lock: dev-tools ## Regenerate the Blood dependency lockfile
+	docker run $(DEV_ARGS) $(TOOLS_IMAGE) blood pkg lock
+
 dev-image: ## Build the pinned toolchain and verification environment
 	docker build --target dev -f Dockerfile.dev -t $(DEV_IMAGE) . >&2
 
@@ -31,7 +36,19 @@ dep: dev-image ## Install pinned development dependencies in the image
 
 build: dev-image ## Build the native CLI
 	mkdir -p .build
-	$(OFFLINE_RUN) blood build onnx_runner.main -o .build/onnx-runner >&2
+	$(OFFLINE_BLOOD) build onnx_runner.main -o .build/onnx-runner >&2
+
+generate: dev-image ## Regenerate Blood bindings from the vendored ONNX schema
+	mkdir -p .build
+	$(OFFLINE_BLOOD) build schema_codegen.main -o .build/onnx-schema-codegen
+	$(OFFLINE_RUN) .build/onnx-schema-codegen blood_onnx/schema/onnx-ml.proto blood_onnx/src/wire/onnx.pb.blood
+
+author-build: dev-image ## Build the ONNX authoring example
+	mkdir -p .build
+	$(OFFLINE_BLOOD) build author_example.main -o .build/onnx-author-example
+
+model-example: author-build ## Write the MatMul and Add example to .build/matmul-add.onnx
+	$(OFFLINE_RUN) .build/onnx-author-example .build/matmul-add.onnx
 
 format: dev-image ## Format the C shim and Python verification code
 	$(OFFLINE_RUN) clang-format -i blood_onnx/native/runner.c
@@ -39,8 +56,8 @@ format: dev-image ## Format the C shim and Python verification code
 	$(OFFLINE_RUN) ruff format tests
 
 lint: dev-image ## Check source, shell, and workflows
-	$(OFFLINE_RUN) blood check
-	$(OFFLINE_RUN) blood lint
+	$(OFFLINE_BLOOD) check
+	$(OFFLINE_BLOOD) lint
 	$(OFFLINE_RUN) cmp LICENSE blood_onnx/LICENSE
 	$(OFFLINE_RUN) shellcheck scripts/version.sh
 	$(OFFLINE_RUN) shfmt -d scripts/version.sh
@@ -52,8 +69,9 @@ lint: dev-image ## Check source, shell, and workflows
 	$(OFFLINE_RUN) mypy tests
 	$(OFFLINE_RUN) node /opt/pyright/index.js --pythonpath /opt/test-venv/bin/python tests
 
-test: build ## Compare the CLI with Python ONNX Runtime on generated graphs
-	$(OFFLINE_RUN) python -m pytest -v tests/test_runner.py
+test: build author-build ## Verify model authoring and cross-runtime inference
+	$(OFFLINE_BLOOD) test blood_onnx/src/author_tests.blood --engine native
+	$(OFFLINE_RUN) python -m pytest -v tests/test_runner.py tests/test_authoring.py
 
 test-forecaster: build ## Compare an exported market model and its saved test inputs
 	test -d "$$FORECASTER_DIR"

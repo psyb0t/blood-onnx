@@ -4,13 +4,14 @@
 [![Version](https://raw.githubusercontent.com/psyb0t/blood-onnx/badges/version.svg)](https://github.com/psyb0t/blood-onnx/releases)
 [![License](https://raw.githubusercontent.com/psyb0t/blood-onnx/badges/license.svg)](LICENSE)
 
-Run ONNX models from Blood with Microsoft ONNX Runtime. Inspect a model's inputs and outputs with the CLI, or call the Blood library to run a batch of named tensors. The CLI runs without Python.
+Create ONNX models in Blood and run them with Microsoft ONNX Runtime. Inspect a model's inputs and outputs with the CLI, or call the Blood library to run a batch of named tensors. The CLI runs without Python.
 
 [Documentation](https://psyb0t.github.io/blood-onnx/) · [Agent index](https://psyb0t.github.io/blood-onnx/llms.txt) · [Full agent docs](https://psyb0t.github.io/blood-onnx/llms-full.txt) · [Buy me a coffee](https://buymeacoffee.com/psyb0t)
 
 ## Contents
 
 - [Build and run](#build-and-run)
+- [Author a model](#author-a-model)
 - [Install in a Blood project](#install-in-a-blood-project)
 - [Verification](#verification)
 - [Agent skill](#agent-skill)
@@ -28,12 +29,23 @@ make -s run MODEL=/path/to/model.onnx INPUTS=/path/to/inputs.json
 
 Use [the quick start](https://psyb0t.github.io/blood-onnx/getting-started/) for native builds and CUDA. The [tensor format](https://psyb0t.github.io/blood-onnx/api/#json-input-and-output) describes the JSON fields needed to run a model.
 
+## Author a model
+
+From a checkout, build the Blood example and inspect its output:
+
+```sh
+make model-example
+make inspect MODEL=.build/matmul-add.onnx
+```
+
+The example writes a model that multiplies a batch by a weight matrix and adds a bias to each row. See the [authoring guide](https://psyb0t.github.io/blood-onnx/authoring/) for the graph API and the [example source](examples/author/main.blood) for the full program.
+
 ## Install in a Blood project
 
 Install the ONNX Runtime development headers and shared library, then add the dependency from your project directory:
 
 ```sh
-blood pkg add github:psyb0t/blood-onnx@v0.1.0 --path blood_onnx --allow-ffi
+blood pkg add github:psyb0t/blood-onnx@v0.1.1 --path blood_onnx --allow-ffi
 ```
 
 Provide `blood_onnx.Runtime` at the application boundary. Call `blood_onnx.inspect` for metadata and `blood_onnx.run` for inference. See the [API guide](https://psyb0t.github.io/blood-onnx/api/).
@@ -52,4 +64,4 @@ Use the [blood-onnx skill](.agents/skills/blood-onnx/SKILL.md) when integrating 
 
 ## Security and license
 
-Use [private vulnerability reporting](https://github.com/psyb0t/blood-onnx/security/advisories/new) for security issues. The source is available under the [MIT license](LICENSE).
+Use [private vulnerability reporting](https://github.com/psyb0t/blood-onnx/security/advisories/new) for security issues. The code is available under the [MIT license](LICENSE). The vendored ONNX schema is distributed under the [Apache 2.0 license](blood_onnx/schema/LICENSE).

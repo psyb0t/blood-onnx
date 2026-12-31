@@ -1,0 +1,28 @@
+namespace author_example
+
+pub fn main() -> u8 fails { std.sys.IoError, blood_onnx.model.Error } {
+    provide { std.sys.Host } {
+        let args = std.os.args()
+        if args.len() != 1 {
+            std.sys.Stdio.eprintln("Usage: onnx-author-example OUTPUT.onnx")
+            return 2
+        }
+
+        let graph = blood_onnx.wire.GraphProto {
+            name: .Some("matmul-add"),
+            input: [blood_onnx.model.value("x", .Float, [.Symbolic("batch"), .Fixed(3)])?],
+            output: [blood_onnx.model.value("y", .Float, [.Symbolic("batch"), .Fixed(2)])?],
+            initializer: [
+                blood_onnx.model.float32_initializer("weight", [3, 2], [1.0, 2.0, 3.0, 4.0, 5.0, 6.0])?,
+                blood_onnx.model.float32_initializer("bias", [2], [0.5, -1.0])?,
+            ],
+            node: [
+                blood_onnx.model.node("MatMul", ["x", "weight"], ["product"]),
+                blood_onnx.model.node("Add", ["product", "bias"], ["y"]),
+            ],
+        }
+        let model = blood_onnx.model.create(move graph)?
+        std.sys.Fs.write_atomic(args[0], model.encode())?
+        0
+    }
+}
